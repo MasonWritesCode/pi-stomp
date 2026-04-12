@@ -39,6 +39,12 @@ from pathlib import Path
 class Modhandler(Handler):
     __single = None
 
+    # Systemd units that are allowed to be in a failed state without
+    # reporting the system as degraded. Add unit names here as needed.
+    IGNORED_FAILED_UNITS = (
+        'dnsmasq',
+    )
+
     def __init__(self, audiocard, homedir):
         self.wifi_manager = None
 
@@ -150,9 +156,18 @@ class Modhandler(Handler):
                 # Output format is typically: SystemState=running
                 system_state_line = output.decode().strip()
                 if '=' in system_state_line:
-                    self.SystemState = system_state_line.split('=', 1)[1]
+                    state = system_state_line.split('=', 1)[1]
                 else:
-                    self.SystemState = system_state_line
+                    state = system_state_line
+                # If degraded, check whether any failed units affect audio
+                if state == 'degraded':
+                    failed = subprocess.check_output(
+                        ['systemctl', '--failed', '--no-legend', '--no-pager', '--plain'],
+                        stderr=subprocess.DEVNULL).decode().strip()
+                    audio_units = [u for u in failed.splitlines()
+                                   if not any(u.startswith(s) for s in self.IGNORED_FAILED_UNITS)]
+                    state = 'degraded' if audio_units else 'running'
+                self.SystemState = state
                 logging.debug("System State: %s" % self.SystemState)
         except subprocess.CalledProcessError as e:
             logging.error("Failed to get system state: %s" % e)
