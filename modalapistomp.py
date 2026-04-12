@@ -30,6 +30,7 @@ import argparse
 import os
 import time
 
+import rtmidi
 from rtmidi.midiutil import open_midioutput
 
 import pistomp.audiocardfactory as Audiocardfactory
@@ -69,14 +70,19 @@ def main():
     audiocard = factory.create()
     audiocard.restore() 
 
-    # MIDI initialization
-    # Prompts user for MIDI input port, unless a valid port number or name
-    # is given as the first argument on the command line.
-    # API backend defaults to ALSA on Linux.
-    # TODO discover and use the thru port (seems to be 14:0 on my system)
-    # shouldn't need to aconnect, just send msgs directly to the thru port
-    port = 0 # TODO get this (the Midi Through port) programmatically
-    #port = sys.argv[1] if len(sys.argv) > 1 else None
+    # MIDI initialization - find the Midi Through port by name
+    port = 0
+    try:
+        mout = rtmidi.MidiOut()
+        available = mout.get_ports()
+        for i, name in enumerate(available):
+            if 'Midi Through' in name or 'MIDI Through' in name:
+                port = i
+                break
+        logging.info("Using MIDI output port %d: %s" % (port, available[port] if available else 'unknown'))
+        del mout
+    except Exception as e:
+        logging.warning("Could not enumerate MIDI ports, defaulting to port 0: %s" % e)
     try:
         midiout, port_name = open_midioutput(port)
     except (EOFError, KeyboardInterrupt):
