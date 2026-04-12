@@ -19,8 +19,10 @@
 # firstly disable PWM audio
 sudo bash -c "sed -i \"s/^\s*dtparam=audio/#dtparam=audio/\" /boot/firmware/config.txt"
 
-# add alsa restore to rc.local
-sudo patch -b -N -u /etc/rc.local -i setup/audio/rclocal.diff
+# install alsa restore service
+sudo cp setup/services/alsa-restore.service /etc/systemd/system/alsa-restore.service
+sudo systemctl daemon-reload
+sudo systemctl enable alsa-restore.service
 
 # append lines to config.txt
 cnt=$(grep -c "dtoverlay=audioinjector-wm8731-audio" /boot/config.txt)

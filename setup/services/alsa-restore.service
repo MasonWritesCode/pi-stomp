@@ -1,0 +1,10 @@
+[Unit]
+Description=ALSA pi-stomp state restore
+After=sound.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/alsactl -f /home/pistomp/pi-stomp/setup/audio/audioinjector.state restore
+
+[Install]
+WantedBy=multi-user.target
